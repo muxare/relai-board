@@ -101,3 +101,70 @@ describe('createMilestone', () => {
     expect((err as Error).message).toContain(FORBIDDEN);
   });
 });
+
+describe('label changes on an issue', () => {
+  it('adds labels with POST, which keeps the labels already there', async () => {
+    respond(200, '[]');
+    await api.addLabels('o/a', 7, ['night:ready']);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.github.com/repos/o/a/issues/7/labels');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({
+      labels: ['night:ready'],
+    });
+  });
+
+  it('removes one label by name, encoded, and sends no replacement list', async () => {
+    respond(200, '[]');
+    await api.removeLabel('o/a', 7, 'night:ready');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      'https://api.github.com/repos/o/a/issues/7/labels/night%3Aready',
+    );
+    expect(init?.method).toBe('DELETE');
+    expect(init?.body).toBeUndefined();
+  });
+
+  it('treats a label that is already gone as removed', async () => {
+    respond(404, '{"message":"Label does not exist"}');
+    await expect(
+      api.removeLabel('o/a', 7, 'proposed'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects other failures to remove a label', async () => {
+    respond(403, FORBIDDEN);
+    const err = await rejection(api.removeLabel('o/a', 7, 'proposed'));
+    expect(err).toMatchObject({ status: 403 });
+  });
+});
+
+describe('closeIssue', () => {
+  it('sends the reason when one is given', async () => {
+    respond(200, '{}');
+    await api.closeIssue('o/a', 7, 'not_planned');
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init?.body as string)).toEqual({
+      state: 'closed',
+      state_reason: 'not_planned',
+    });
+  });
+
+  it('sends only the state without a reason', async () => {
+    respond(200, '{}');
+    await api.closeIssue('o/a', 7);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init?.body as string)).toEqual({ state: 'closed' });
+  });
+});
+
+describe('countIssues', () => {
+  it('returns the total count of one page of one', async () => {
+    respond(200, JSON.stringify({ total_count: 12, items: [{}] }));
+    await expect(api.countIssues('label:"night:ready"')).resolves.toBe(12);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      `https://api.github.com/search/issues?q=${encodeURIComponent('label:"night:ready"')}&per_page=1`,
+    );
+  });
+});

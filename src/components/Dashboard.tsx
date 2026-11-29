@@ -11,6 +11,7 @@ import {
 import { widgets } from '../widgets/registry';
 import type { Widget, WidgetContext } from '../widgets/types';
 import { LabelSync } from './LabelSync';
+import { QueueSize } from './QueueSize';
 
 interface DashboardProps {
   api: GitHubAPI;
@@ -87,6 +88,9 @@ export function Dashboard({ api }: DashboardProps) {
   // or cache; it also owns `loading`, so a discarded response need not clear it.
   const latestRequest = useRef<Record<string, number>>({});
 
+  // Bumped whenever widgets are refreshed, so the queue counter follows them.
+  const [queueKey, setQueueKey] = useState(0);
+
   const runWidget = useCallback(async (widget: Widget<SearchIssue[]>) => {
     const ctx = currentCtx.current;
     if (!ctx) return;
@@ -125,6 +129,7 @@ export function Dashboard({ api }: DashboardProps) {
   }, []);
 
   const refreshAll = useCallback(() => {
+    setQueueKey((k) => k + 1);
     widgets.forEach((w) => runWidget(w));
   }, [runWidget]);
 
@@ -136,6 +141,8 @@ export function Dashboard({ api }: DashboardProps) {
       clearCache(widget.id);
       if (currentCtx.current) {
         await runWidget(widget);
+        // After the refetch rather than at once, to give the search index time.
+        setQueueKey((k) => k + 1);
       } else {
         // No viewer yet: without data, the effect below fetches once there is.
         setStates((s) => ({
@@ -166,20 +173,6 @@ export function Dashboard({ api }: DashboardProps) {
       </div>
     );
   }
-  if (pinnedRepos.length === 0) {
-    return (
-      <div className="dashboard-empty">
-        <div className="dashboard-empty-title">No pinned repos yet</div>
-        <div className="dashboard-empty-body">
-          Pin repos from the selector above. Widgets aggregate across every
-          pinned repo.
-        </div>
-        {/* The allowlist does not depend on what is pinned. */}
-        <LabelSync api={api} />
-      </div>
-    );
-  }
-
   return (
     <div className="dashboard">
       <div className="dashboard-header">
@@ -191,6 +184,7 @@ export function Dashboard({ api }: DashboardProps) {
             {viewer ? ` · ${viewer.login}` : ''}
           </div>
         </div>
+        <QueueSize api={api} refreshKey={queueKey} />
         <button
           type="button"
           className="btn btn-sm"
@@ -200,6 +194,13 @@ export function Dashboard({ api }: DashboardProps) {
           ↻ Refresh all
         </button>
       </div>
+      {pinnedRepos.length === 0 && (
+        <div className="dashboard-notice">
+          No pinned repos yet. Pin repos from the selector above; the widgets
+          other than Triage aggregate across every pinned repo.
+        </div>
+      )}
+      {/* The allowlist does not depend on what is pinned. */}
       <LabelSync api={api} />
       <div className="dashboard-grid">
         {widgets.map((w) => {

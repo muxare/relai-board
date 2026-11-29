@@ -22,7 +22,19 @@ export interface RowAction<TRow> {
   visible?: (row: TRow, ctx: WidgetContext) => boolean;
   /** Optional confirm prompt shown before running. */
   confirm?: (row: TRow) => string;
-  run: (row: TRow, ctx: WidgetContext) => Promise<void>;
+  /**
+   * Optional one-line input asked for before running; its answer, possibly
+   * empty, is passed to `run`. Cancelling the prompt cancels the action.
+   */
+  ask?: (row: TRow) => string;
+  /** When it returns a reason, the button is disabled and shows the reason. */
+  disabledReason?: (row: TRow) => string | null;
+  /**
+   * The action takes the row out of the widget's results, so the row is hidden
+   * as soon as the action starts and shown again only if it fails.
+   */
+  removesRow?: boolean;
+  run: (row: TRow, ctx: WidgetContext, input?: string) => Promise<void>;
 }
 
 export interface Widget<TData> {

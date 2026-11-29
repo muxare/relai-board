@@ -158,16 +158,29 @@ export class GitHubAPI {
     return (await res.json()) as Viewer;
   }
 
-  async searchIssues(query: string, perPage = 50): Promise<SearchIssue[]> {
+  async searchIssues(
+    query: string,
+    perPage = 50,
+    sort: 'updated' | 'created' = 'updated',
+    order: 'desc' | 'asc' = 'desc',
+  ): Promise<SearchIssue[]> {
     const q = encodeURIComponent(query);
     const res = await fetch(
-      `${API_ROOT}/search/issues?q=${q}&per_page=${perPage}&sort=updated`,
+      `${API_ROOT}/search/issues?q=${q}&per_page=${perPage}&sort=${sort}&order=${order}`,
       { headers: this.headers },
     );
     if (!res.ok)
       throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
     const data = (await res.json()) as { items: SearchIssue[] };
     return data.items;
+  }
+
+  /** How many issues match, without fetching them. */
+  async countIssues(query: string): Promise<number> {
+    const q = encodeURIComponent(query);
+    const res = await this.request('GET', `/search/issues?q=${q}&per_page=1`);
+    const data = (await res.json()) as { total_count: number };
+    return data.total_count;
   }
 
   // --- Phase 3: PR / issue mutations across arbitrary repos ---
@@ -220,9 +233,36 @@ export class GitHubAPI {
     });
   }
 
-  async closeIssue(repo: string, number: number): Promise<void> {
+  /** Removes one label and leaves the others. A label already gone is fine. */
+  async removeLabel(
+    repo: string,
+    number: number,
+    label: string,
+  ): Promise<void> {
+    try {
+      await this.request(
+        'DELETE',
+        `/repos/${repo}/issues/${number}/labels/${encodeURIComponent(label)}`,
+      );
+    } catch (err) {
+      if (!(err instanceof GitHubError && err.status === 404)) throw err;
+    }
+  }
+
+  async closeIssue(
+    repo: string,
+    number: number,
+    reason?: 'completed' | 'not_planned',
+  ): Promise<void> {
     await this.request('PATCH', `/repos/${repo}/issues/${number}`, {
       state: 'closed',
+      ...(reason ? { state_reason: reason } : {}),
+    });
+  }
+
+  async addComment(repo: string, number: number, body: string): Promise<void> {
+    await this.request('POST', `/repos/${repo}/issues/${number}/comments`, {
+      body,
     });
   }
 

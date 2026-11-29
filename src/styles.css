@@ -671,22 +671,27 @@ a:hover {
   color: var(--fg3);
   font-size: 14px;
 }
-.dashboard-empty-title {
-  font-size: 18px;
-  color: var(--fg);
-  margin-bottom: 8px;
-  font-weight: 600;
+.dashboard-notice {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--fg3);
 }
-.dashboard-empty-body {
-  max-width: 360px;
-  margin: 0 auto;
-  line-height: 1.5;
+.queue-size {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--fg2, var(--fg3));
+  white-space: nowrap;
+}
+.queue-size.over {
+  color: var(--yellow);
+  background: var(--yellow-light);
+  border-color: var(--yellow);
 }
 .label-sync {
   margin-bottom: 16px;
-}
-.dashboard-empty .label-sync {
-  margin-top: 20px;
 }
 .label-sync-results {
   list-style: none;
@@ -835,6 +840,19 @@ a:hover {
 .btn-xs:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+.widget-issue-extra {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--fg3);
+}
+.triage-unverified {
+  color: var(--yellow);
+  background: var(--yellow-light);
+  padding: 0 4px;
+  border-radius: 4px;
 }
 .widget-issue-actions {
   display: inline-flex;
