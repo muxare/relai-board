@@ -682,6 +682,25 @@ a:hover {
   margin: 0 auto;
   line-height: 1.5;
 }
+.label-sync {
+  margin-bottom: 16px;
+}
+.dashboard-empty .label-sync {
+  margin-top: 20px;
+}
+.label-sync-results {
+  list-style: none;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.label-sync-counts {
+  color: var(--fg3);
+}
+.label-sync-failed {
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));

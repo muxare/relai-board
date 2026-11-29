@@ -10,6 +10,7 @@ import {
 } from '../storage/widgetCache';
 import { widgets } from '../widgets/registry';
 import type { Widget, WidgetContext } from '../widgets/types';
+import { LabelSync } from './LabelSync';
 
 interface DashboardProps {
   api: GitHubAPI;
@@ -173,6 +174,8 @@ export function Dashboard({ api }: DashboardProps) {
           Pin repos from the selector above. Widgets aggregate across every
           pinned repo.
         </div>
+        {/* The allowlist does not depend on what is pinned. */}
+        <LabelSync api={api} />
       </div>
     );
   }
@@ -197,6 +200,7 @@ export function Dashboard({ api }: DashboardProps) {
           ↻ Refresh all
         </button>
       </div>
+      <LabelSync api={api} />
       <div className="dashboard-grid">
         {widgets.map((w) => {
           // Never show data from another pinned set as if it were current.
