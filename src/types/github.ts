@@ -20,6 +20,7 @@ export interface SearchIssue {
   created_at: string;
   user: { login: string; avatar_url: string } | null;
   labels: Label[];
+  body?: string | null;
   pull_request?: { url: string; html_url: string } | null;
   draft?: boolean;
 }

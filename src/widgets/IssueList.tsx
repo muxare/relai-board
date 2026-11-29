@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { SearchIssue } from '../types/github';
 import { repoFromUrl } from './types';
 import type { RowAction, WidgetRenderContext } from './types';
@@ -8,6 +8,10 @@ interface IssueListProps {
   highlightStaleDays?: number;
   actions?: RowAction<SearchIssue>[];
   ctx?: WidgetRenderContext;
+  /** Which timestamp the age counts from. Defaults to the last update. */
+  ageFrom?: 'updated' | 'created';
+  /** Extra cells shown between the title and the age. */
+  extra?: (row: SearchIssue) => ReactNode;
 }
 
 function daysSince(iso: string): number {
@@ -19,6 +23,8 @@ export function IssueList({
   highlightStaleDays,
   actions,
   ctx,
+  ageFrom = 'updated',
+  extra,
 }: IssueListProps) {
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<Record<string, string>>({});
@@ -58,7 +64,9 @@ export function IssueList({
       {items.map((it) => {
         const repo = repoFromUrl(it.repository_url);
         const isPr = !!it.pull_request;
-        const age = daysSince(it.updated_at);
+        const age = daysSince(
+          ageFrom === 'created' ? it.created_at : it.updated_at,
+        );
         const stale =
           highlightStaleDays !== undefined && age >= highlightStaleDays;
         const rowKey = it.html_url;
@@ -84,9 +92,12 @@ export function IssueList({
               </span>
               <span className="widget-issue-title">{it.title}</span>
             </a>
+            {extra && <span className="widget-issue-extra">{extra(it)}</span>}
             <span
               className={`widget-issue-age${stale ? ' stale' : ''}`}
-              title={`Updated ${it.updated_at}`}
+              title={`${ageFrom === 'created' ? 'Created' : 'Updated'} ${
+                ageFrom === 'created' ? it.created_at : it.updated_at
+              }`}
             >
               {age === 0 ? 'today' : `${age}d`}
             </span>

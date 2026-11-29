@@ -158,10 +158,15 @@ export class GitHubAPI {
     return (await res.json()) as Viewer;
   }
 
-  async searchIssues(query: string, perPage = 50): Promise<SearchIssue[]> {
+  async searchIssues(
+    query: string,
+    perPage = 50,
+    sort: 'updated' | 'created' = 'updated',
+    order: 'desc' | 'asc' = 'desc',
+  ): Promise<SearchIssue[]> {
     const q = encodeURIComponent(query);
     const res = await fetch(
-      `${API_ROOT}/search/issues?q=${q}&per_page=${perPage}&sort=updated`,
+      `${API_ROOT}/search/issues?q=${q}&per_page=${perPage}&sort=${sort}&order=${order}`,
       { headers: this.headers },
     );
     if (!res.ok)

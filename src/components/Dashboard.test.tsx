@@ -9,7 +9,9 @@ import { Dashboard } from './Dashboard';
 const REVIEW = 'prs-awaiting-review';
 const YOURS = 'your-open-prs';
 const ASSIGNED = 'issues-assigned';
-const ALL = [REVIEW, YOURS, ASSIGNED];
+const TRIAGE = 'triage';
+const PINNED = [REVIEW, YOURS, ASSIGNED];
+const ALL = [TRIAGE, ...PINNED];
 const CACHE_PREFIX = 'relai-board:widget-cache:';
 
 const viewer: Viewer = { login: 'me', avatar_url: '', name: null };
@@ -37,6 +39,7 @@ function makeRow(repo: string, number: number, title: string): SearchIssue {
 }
 
 function widgetOf(query: string): string {
+  if (query.includes('label:proposed')) return TRIAGE;
   if (query.includes('review-requested:')) return REVIEW;
   return query.includes('author:') ? YOURS : ASSIGNED;
 }
@@ -136,6 +139,7 @@ describe('Dashboard row actions', () => {
     seedCache(REVIEW, 'o/a', []);
     seedCache(YOURS, 'o/a', [makeRow('o/a', 1, 'First PR')]);
     seedCache(ASSIGNED, 'o/a', []);
+    seedCache(TRIAGE, 'o/a', []);
   });
 
   it('refetches only the affected widget after a successful action', async () => {
@@ -299,13 +303,13 @@ describe('Dashboard pinned-set changes', () => {
       change();
     });
     expect(fake.calls.map((c) => c.widget)).toEqual(ALL);
-    for (const c of fake.calls) {
+    for (const c of fake.calls.filter((c) => c.widget !== TRIAGE)) {
       expect(c.query.match(/repo:\S+/g)?.sort()).toEqual(
         repos.map((r) => `repo:${r}`),
       );
     }
     ALL.forEach((w) => expect(screen.queryByText(`Old ${w}`)).toBeNull());
-    expect(screen.getAllByText('Loading…')).toHaveLength(3);
+    expect(screen.getAllByText('Loading…')).toHaveLength(ALL.length);
   });
 
   it('treats a cache entry from another set as a miss on mount', async () => {
@@ -429,5 +433,17 @@ describe('Dashboard label sync', () => {
 
     await act(async () => pinRepo('o/a'));
     expect(syncButton()).toBeInTheDocument();
+  });
+});
+
+describe('Dashboard triage', () => {
+  it('lists proposals from the allowlist even with no pinned repos', async () => {
+    const fake = makeApi();
+    await mount(fake);
+    expect(fake.calls.map((c) => c.widget)).toContain(TRIAGE);
+    const triage = callsFor(fake, TRIAGE)[0];
+    expect(triage.query).toContain('repo:muxare/relai-board');
+    await triage.resolve([makeRow('muxare/relai-board', 5, 'A proposal')]);
+    expect(section('Triage').getByText('A proposal')).toBeInTheDocument();
   });
 });

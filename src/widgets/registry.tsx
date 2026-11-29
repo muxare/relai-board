@@ -1,5 +1,6 @@
 import type { SearchIssue } from '../types/github';
 import { IssueList } from './IssueList';
+import { makeTriageWidget } from './Triage';
 import { repoFromUrl, type RowAction, type Widget } from './types';
 
 function repoQuery(repos: string[]): string {
@@ -104,6 +105,7 @@ const issuesAssignedToYou: Widget<SearchIssue[]> = {
 };
 
 export const widgets: Widget<SearchIssue[]>[] = [
+  makeTriageWidget(),
   prsAwaitingReview,
   yourOpenPrs,
   issuesAssignedToYou,

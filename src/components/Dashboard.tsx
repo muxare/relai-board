@@ -166,20 +166,6 @@ export function Dashboard({ api }: DashboardProps) {
       </div>
     );
   }
-  if (pinnedRepos.length === 0) {
-    return (
-      <div className="dashboard-empty">
-        <div className="dashboard-empty-title">No pinned repos yet</div>
-        <div className="dashboard-empty-body">
-          Pin repos from the selector above. Widgets aggregate across every
-          pinned repo.
-        </div>
-        {/* The allowlist does not depend on what is pinned. */}
-        <LabelSync api={api} />
-      </div>
-    );
-  }
-
   return (
     <div className="dashboard">
       <div className="dashboard-header">
@@ -200,6 +186,13 @@ export function Dashboard({ api }: DashboardProps) {
           ↻ Refresh all
         </button>
       </div>
+      {pinnedRepos.length === 0 && (
+        <div className="dashboard-notice">
+          No pinned repos yet. Pin repos from the selector above; the widgets
+          other than Triage aggregate across every pinned repo.
+        </div>
+      )}
+      {/* The allowlist does not depend on what is pinned. */}
       <LabelSync api={api} />
       <div className="dashboard-grid">
         {widgets.map((w) => {
