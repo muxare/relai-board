@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { GitHubAPI } from '../api/github';
 import type { SearchIssue } from '../types/github';
 import { makeTriageWidget } from './Triage';
@@ -32,6 +32,10 @@ function setup(rows: SearchIssue[], overrides: Partial<GitHubAPI> = {}) {
   const searchIssues = vi.fn(() => Promise.resolve(rows));
   const api = {
     searchIssues,
+    addLabels: vi.fn(() => Promise.resolve()),
+    removeLabel: vi.fn(() => Promise.resolve()),
+    closeIssue: vi.fn(() => Promise.resolve()),
+    addComment: vi.fn(() => Promise.resolve()),
     ...overrides,
   } as unknown as GitHubAPI;
   const widget = makeTriageWidget(['o/a', 'o/b']);
@@ -90,5 +94,88 @@ describe('Triage widget', () => {
     expect(row('Proposal 1').queryByText('no Verify with')).toBeNull();
     expect(row('Proposal 2').getByText('no Verify with')).toBeTruthy();
     expect(row('Proposal 2').getByText('no src')).toBeTruthy();
+  });
+
+  it('disables Promote for A3 and says why', async () => {
+    const s = setup([proposal(1, '2026-11-02T00:00:00Z', ['A3'])]);
+    await show(s);
+    const button = row('Proposal 1').getByRole('button', {
+      name: 'A3 needs a human',
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
+
+  it('hides a promoted row at once and refreshes', async () => {
+    let finish!: () => void;
+    const s = setup([proposal(1, '2026-11-02T00:00:00Z', ['A1'])], {
+      addLabels: vi.fn(
+        () =>
+          new Promise<void>((res) => {
+            finish = res;
+          }),
+      ),
+    });
+    await show(s);
+    await act(async () => {
+      fireEvent.click(screen.getByText('▲ Promote'));
+    });
+    expect(screen.queryByText('Proposal 1')).toBeNull();
+    await act(async () => finish());
+    expect(s.api.removeLabel).toHaveBeenCalledWith('o/a', 1, 'proposed');
+    expect(s.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Proposal 1')).toBeNull();
+    expect(screen.getByText('Nothing to show.')).toBeTruthy();
+  });
+
+  it('keeps an existing night:ready label when the promotion is undone', async () => {
+    const s = setup(
+      [proposal(1, '2026-11-02T00:00:00Z', ['A1', 'night:ready'])],
+      { removeLabel: vi.fn(() => Promise.reject(new Error('forbidden'))) },
+    );
+    await show(s);
+    await act(async () => {
+      fireEvent.click(screen.getByText('▲ Promote'));
+    });
+    expect(s.api.removeLabel).toHaveBeenCalledTimes(1);
+    expect(s.api.removeLabel).toHaveBeenCalledWith('o/a', 1, 'proposed');
+  });
+
+  it('shows the row again with the error when promoting fails', async () => {
+    const s = setup([proposal(1, '2026-11-02T00:00:00Z', ['A1'])], {
+      addLabels: vi.fn(() => Promise.reject(new Error('forbidden'))),
+    });
+    await show(s);
+    await act(async () => {
+      fireEvent.click(screen.getByText('▲ Promote'));
+    });
+    expect(screen.getByText('Proposal 1')).toBeTruthy();
+    expect(screen.getByTitle('forbidden')).toBeTruthy();
+    expect(s.refresh).not.toHaveBeenCalled();
+  });
+
+  it('rejects with the reason typed into the prompt', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue('  out of scope ');
+    const s = setup([proposal(1, '2026-11-02T00:00:00Z', ['A3'])]);
+    await show(s);
+    await act(async () => {
+      fireEvent.click(screen.getByText('✕ Reject'));
+    });
+    expect(s.api.addComment).toHaveBeenCalledWith(
+      'o/a',
+      1,
+      'Rejected in triage: out of scope',
+    );
+    expect(s.api.closeIssue).toHaveBeenCalledWith('o/a', 1, 'not_planned');
+  });
+
+  it('does nothing when the reject prompt is cancelled', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue(null);
+    const s = setup([proposal(1, '2026-11-02T00:00:00Z', ['A1'])]);
+    await show(s);
+    await act(async () => {
+      fireEvent.click(screen.getByText('✕ Reject'));
+    });
+    expect(s.api.closeIssue).not.toHaveBeenCalled();
+    expect(screen.getByText('Proposal 1')).toBeTruthy();
   });
 });

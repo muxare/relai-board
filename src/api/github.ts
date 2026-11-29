@@ -225,9 +225,36 @@ export class GitHubAPI {
     });
   }
 
-  async closeIssue(repo: string, number: number): Promise<void> {
+  /** Removes one label and leaves the others. A label already gone is fine. */
+  async removeLabel(
+    repo: string,
+    number: number,
+    label: string,
+  ): Promise<void> {
+    try {
+      await this.request(
+        'DELETE',
+        `/repos/${repo}/issues/${number}/labels/${encodeURIComponent(label)}`,
+      );
+    } catch (err) {
+      if (!(err instanceof GitHubError && err.status === 404)) throw err;
+    }
+  }
+
+  async closeIssue(
+    repo: string,
+    number: number,
+    reason?: 'completed' | 'not_planned',
+  ): Promise<void> {
     await this.request('PATCH', `/repos/${repo}/issues/${number}`, {
       state: 'closed',
+      ...(reason ? { state_reason: reason } : {}),
+    });
+  }
+
+  async addComment(repo: string, number: number, body: string): Promise<void> {
+    await this.request('POST', `/repos/${repo}/issues/${number}/comments`, {
+      body,
     });
   }
 
