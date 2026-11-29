@@ -157,3 +157,14 @@ describe('closeIssue', () => {
     expect(JSON.parse(init?.body as string)).toEqual({ state: 'closed' });
   });
 });
+
+describe('countIssues', () => {
+  it('returns the total count of one page of one', async () => {
+    respond(200, JSON.stringify({ total_count: 12, items: [{}] }));
+    await expect(api.countIssues('label:"night:ready"')).resolves.toBe(12);
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      `https://api.github.com/search/issues?q=${encodeURIComponent('label:"night:ready"')}&per_page=1`,
+    );
+  });
+});

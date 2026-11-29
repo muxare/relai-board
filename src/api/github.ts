@@ -175,6 +175,14 @@ export class GitHubAPI {
     return data.items;
   }
 
+  /** How many issues match, without fetching them. */
+  async countIssues(query: string): Promise<number> {
+    const q = encodeURIComponent(query);
+    const res = await this.request('GET', `/search/issues?q=${q}&per_page=1`);
+    const data = (await res.json()) as { total_count: number };
+    return data.total_count;
+  }
+
   // --- Phase 3: PR / issue mutations across arbitrary repos ---
 
   private async request(

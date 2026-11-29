@@ -5,6 +5,7 @@ import {
   oldestFirst,
   promote,
   promoteBlocker,
+  readyQuery,
   reject,
   triageQuery,
 } from './triage';
@@ -37,11 +38,15 @@ function makeApi(failing: string[] = []) {
 }
 
 describe('queries', () => {
-  it('scopes the search to the repos and none for an empty list', () => {
+  it('scopes both searches to the repos and none for an empty list', () => {
     expect(triageQuery(['o/a', 'o/b'])).toBe(
       'is:issue is:open label:proposed repo:o/a repo:o/b',
     );
+    expect(readyQuery(['o/a'])).toBe(
+      'is:issue is:open label:"night:ready" repo:o/a',
+    );
     expect(triageQuery([])).toBeNull();
+    expect(readyQuery([])).toBeNull();
   });
 
   it('sorts oldest first', () => {

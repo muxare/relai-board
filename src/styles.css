@@ -676,6 +676,20 @@ a:hover {
   font-size: 13px;
   color: var(--fg3);
 }
+.queue-size {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--fg2, var(--fg3));
+  white-space: nowrap;
+}
+.queue-size.over {
+  color: var(--yellow);
+  background: var(--yellow-light);
+  border-color: var(--yellow);
+}
 .label-sync {
   margin-bottom: 16px;
 }

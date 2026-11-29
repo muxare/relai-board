@@ -58,8 +58,15 @@ function makeApi() {
         reject: (message) => act(async () => rej(new Error(message))),
       });
     });
-  const api = { getViewer, searchIssues, mergePr };
-  return { calls, mergePr, getViewer, api: api as unknown as GitHubAPI };
+  const countIssues = vi.fn(() => Promise.resolve(0));
+  const api = { getViewer, searchIssues, mergePr, countIssues };
+  return {
+    calls,
+    mergePr,
+    getViewer,
+    countIssues,
+    api: api as unknown as GitHubAPI,
+  };
 }
 
 type FakeApi = ReturnType<typeof makeApi>;
@@ -445,5 +452,16 @@ describe('Dashboard triage', () => {
     expect(triage.query).toContain('repo:muxare/relai-board');
     await triage.resolve([makeRow('muxare/relai-board', 5, 'A proposal')]);
     expect(section('Triage').getByText('A proposal')).toBeInTheDocument();
+  });
+
+  it('recounts the queue after a refresh', async () => {
+    const fake = makeApi();
+    await mount(fake);
+    expect(fake.countIssues).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/0 ready for tonight \/ capacity 2/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText('↻ Refresh all'));
+    });
+    expect(fake.countIssues).toHaveBeenCalledTimes(2);
   });
 });
