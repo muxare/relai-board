@@ -417,3 +417,17 @@ describe('Dashboard out-of-order responses', () => {
     expect(cachedTitles(YOURS)).toEqual(['Newer']);
   });
 });
+
+describe('Dashboard label sync', () => {
+  const syncButton = () =>
+    screen.getByRole('button', { name: 'Sync night-shift labels' });
+
+  it('is offered both with and without pinned repos', async () => {
+    const fake = makeApi();
+    await mount(fake);
+    expect(syncButton()).toBeInTheDocument();
+
+    await act(async () => pinRepo('o/a'));
+    expect(syncButton()).toBeInTheDocument();
+  });
+});

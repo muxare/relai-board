@@ -36,6 +36,11 @@ export class GitHubAPI {
     private repo: string = '',
   ) {}
 
+  /** The same account's API, scoped to another repo. */
+  forRepo(repo: string): GitHubAPI {
+    return new GitHubAPI(this.token, repo);
+  }
+
   private get headers(): Record<string, string> {
     return {
       Authorization: `Bearer ${this.token}`,
