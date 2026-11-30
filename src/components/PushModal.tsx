@@ -2,14 +2,7 @@ import { useState } from 'react';
 import type { TreeNode } from '../types/github';
 import type { GitHubAPI } from '../api/github';
 import { Pill } from './Pill';
-
-interface PushResult {
-  title: string;
-  number?: number;
-  type: string;
-  ok?: boolean;
-  error?: string;
-}
+import { planPush, pushResult, type PushResult } from './pushPlan';
 
 interface PushModalProps {
   items: TreeNode[];
@@ -42,75 +35,27 @@ export function PushModal({
     setPushing(true);
     const res: PushResult[] = [];
 
-    // Push modifications
-    setProgress({ phase: 'updating', current: 0, total: modified.length });
-    for (let i = 0; i < modified.length; i++) {
-      const item = modified[i];
-      try {
-        const updates = {
-          title: item.title,
-          body: item.body,
-          labels: item.labelNames,
-          state: item.state,
-        };
-        await api.updateIssue(item.number, updates);
-        res.push({
-          title: item.title,
-          number: item.number,
-          type: item.type,
-          ok: true,
-        });
-      } catch (err) {
-        res.push({
-          title: item.title,
-          number: item.number,
-          type: item.type,
-          error: (err as Error).message,
-        });
+    for (const { phase, ops } of planPush(modified, newItems, milestoneMap)) {
+      setProgress({ phase, current: 0, total: ops.length });
+      for (const [i, op] of ops.entries()) {
+        try {
+          const issue =
+            op.kind === 'update'
+              ? await api.updateIssue(op.number, op.updates)
+              : await api.createIssue(
+                  op.title,
+                  op.body,
+                  op.labels,
+                  op.milestone,
+                );
+          res.push(pushResult(op, { ok: true, number: issue.number }));
+        } catch (err) {
+          res.push(
+            pushResult(op, { ok: false, error: (err as Error).message }),
+          );
+        }
+        setProgress({ phase, current: i + 1, total: ops.length });
       }
-      setProgress({
-        phase: 'updating',
-        current: i + 1,
-        total: modified.length,
-      });
-    }
-
-    // Push new issues
-    setProgress({ phase: 'creating', current: 0, total: newItems.length });
-    for (let i = 0; i < newItems.length; i++) {
-      const item = newItems[i];
-      try {
-        const ms =
-          item.milestone &&
-          milestoneMap[
-            typeof item.milestone === 'object'
-              ? item.milestone.title
-              : String(item.milestone)
-          ];
-        const data = await api.createIssue(
-          item.title,
-          item.body || '',
-          item.labelNames,
-          ms || undefined,
-        );
-        res.push({
-          title: item.title,
-          number: data.number,
-          type: item.type,
-          ok: true,
-        });
-      } catch (err) {
-        res.push({
-          title: item.title,
-          type: item.type,
-          error: (err as Error).message,
-        });
-      }
-      setProgress({
-        phase: 'creating',
-        current: i + 1,
-        total: newItems.length,
-      });
     }
 
     setResults(res);
