@@ -1,8 +1,15 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { TreeNode as TreeNodeType } from './types/github';
 import { GitHubAPI, isAlreadyExists } from './api/github';
-import { getLabelStyle } from './labels/styles';
 import { parseIssuesToTree } from './parse/tree';
+import {
+  planSetup,
+  setupFailure,
+  planIssues,
+  issueRequest,
+  issueFailure,
+  type SetupOutcome,
+} from './markdownPushPlan';
 import { parseMarkdown } from './parse/markdown';
 import { TreeNode } from './components/TreeNode';
 import { ConnectScreen } from './components/ConnectScreen';
@@ -15,6 +22,14 @@ import { Workflows } from './components/Workflows';
 import { OAUTH_WORKER_URL } from './config';
 
 const SESSION_KEY = 'relai-board:session';
+
+function failed(err: unknown): SetupOutcome {
+  return {
+    ok: false,
+    exists: isAlreadyExists(err),
+    error: (err as Error).message,
+  };
+}
 
 function App() {
   const [token, setToken] = useState('');
@@ -139,82 +154,47 @@ function App() {
       const api = apiRef.current!;
       const failures: string[] = [];
       setLoading(true);
-      // Ensure labels exist
-      const allLabels = new Set<string>();
-      function collectLabels(items: ReturnType<typeof parseMarkdown>) {
-        items.forEach((i) => {
-          (i.labels || []).forEach((l) => allLabels.add(l));
-          if (i.children) collectLabels(i.children);
-        });
-      }
-      collectLabels(parsed);
-      for (const label of allLabels) {
-        const s = getLabelStyle(label);
+      // Pass 1: labels and milestones
+      const setup = planSetup(parsed, milestoneMap);
+      const report = (f: { log?: string; report?: string }, err: unknown) => {
+        if (f.log) console.error(f.log, err);
+        if (f.report) failures.push(f.report);
+      };
+      for (const label of setup.labels) {
         try {
-          await api.createLabel(label, s.ghColor);
+          await api.createLabel(label.name, label.color);
         } catch (err) {
-          if (isAlreadyExists(err)) continue;
-          console.error('Failed label:', label, err);
-          failures.push(
-            `Could not create label "${label}": ${(err as Error).message}`,
-          );
+          report(setupFailure('label', label.name, failed(err)), err);
         }
       }
-      // Ensure milestones
-      const milestones = new Set<string>();
-      function collectMs(items: ReturnType<typeof parseMarkdown>) {
-        items.forEach((i) => {
-          if (i.milestone) milestones.add(i.milestone);
-          if (i.children) collectMs(i.children);
-        });
-      }
-      collectMs(parsed);
       const msMap = { ...milestoneMap };
-      for (const ms of milestones) {
-        if (!msMap[ms]) {
-          try {
-            const data = await api.createMilestone(ms);
-            msMap[ms] = data.number;
-          } catch (err) {
-            // Reported even when it already exists: without its number the
-            // issues below cannot be assigned to it.
-            console.error('Failed milestone:', ms, err);
-            failures.push(
-              `Could not create milestone "${ms}", so it was not set on its issues: ${(err as Error).message}`,
-            );
-          }
+      for (const ms of setup.milestones) {
+        try {
+          msMap[ms] = (await api.createMilestone(ms)).number;
+        } catch (err) {
+          report(setupFailure('milestone', ms, failed(err)), err);
         }
       }
       setMilestoneMap(msMap);
-      // Create issues top-down
-      async function createTree(
-        items: ReturnType<typeof parseMarkdown>,
-        parentNumber: number | null,
-      ) {
-        for (const item of items) {
-          let body = item.body || '';
-          if (parentNumber) body = `Parent: #${parentNumber}\n\n${body}`;
-          const prefix =
-            item.type === 'epic'
-              ? 'Epic'
-              : item.type === 'feature'
-                ? 'Feature'
-                : 'Story';
-          try {
-            const data = await api.createIssue(
-              `${prefix}: ${item.title}`,
-              body,
-              item.labels,
-              msMap[item.milestone] || undefined,
-            );
-            if (item.children && item.children.length > 0)
-              await createTree(item.children, data.number);
-          } catch (err) {
-            console.error('Failed:', item.title, err);
-          }
+      // Pass 2: issues, parents before children
+      const ops = planIssues(parsed, msMap);
+      const created: (number | undefined)[] = [];
+      for (const [i, op] of ops.entries()) {
+        const req = issueRequest(op, created);
+        if (!req) continue;
+        try {
+          created[i] = (
+            await api.createIssue(
+              req.title,
+              req.body,
+              req.labels,
+              req.milestone,
+            )
+          ).number;
+        } catch (err) {
+          console.error(issueFailure(op.title).log, err);
         }
       }
-      await createTree(parsed, null);
       setMarkdown('');
       await loadBoard(api);
       // After loadBoard, which clears the error and may set its own
