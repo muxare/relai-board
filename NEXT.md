@@ -18,7 +18,7 @@ step 5, the runner.
    confirm the progress text and the results list are unchanged.
 
 3. **Check the markdown import by hand, then open a PR.** Branch
-   `refactor/markdown-push-plan` (committed on 2026-12-01, not pushed) splits
+   `refactor/markdown-push-plan` (PR #37, opened 2026-12-01) splits
    `handleAddFromMarkdown` in `src/App.tsx` into pure steps in `src/markdownPushPlan.ts`
    and a thin shell (crossroads case `20261130-160234-f8252d`, catalog track). Unit tests
    pass. What's left: import a two-level markdown plan into a scratch repo and confirm the
