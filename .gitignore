@@ -23,5 +23,5 @@ dist-ssr
 *.sln
 *.sw?
 
-# Crossroads decision state (local)
-.crossroads/
+# Crossroads case files (local); the decision log is committed
+.crossroads/cases/
