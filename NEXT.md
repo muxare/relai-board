@@ -26,7 +26,7 @@ step 5, the runner.
    floats, and a failed issue create is still only logged.
 
 4. **Review and merge the workflow-inputs parser refactor.** Branch
-   `refactor/parse-workflow-inputs` (PR opened 2026-12-02) restructures
+   `refactor/parse-workflow-inputs` (PR #38, opened 2026-12-02) restructures
    `parseWorkflowDispatchInputs` in `src/workflows/parseInputs.ts` around one
    `children()` line iterator (crossroads case `20261202-064332-1d2b13`, open track).
    One intended behaviour change: `#` comment lines inside `on:` or `workflow_dispatch:`
