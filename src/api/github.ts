@@ -10,6 +10,9 @@ import type {
 
 const API_ROOT = 'https://api.github.com';
 
+// GitHub's largest page. A page shorter than this is the last one.
+const PAGE_SIZE = 100;
+
 export class GitHubError extends Error {
   constructor(
     message: string,
@@ -76,22 +79,17 @@ export class GitHubAPI {
   }
 
   private async fetchAll<T>(endpoint: string): Promise<T[]> {
-    let items: T[] = [];
-    let page = 1;
-    while (true) {
-      const sep = endpoint.includes('?') ? '&' : '?';
-      const res = await fetch(
-        `${this.base}${endpoint}${sep}per_page=100&page=${page}`,
-        { headers: this.headers },
+    const sep = endpoint.includes('?') ? '&' : '?';
+    const items: T[] = [];
+    for (let page = 1; ; page++) {
+      const res = await this.request(
+        'GET',
+        `/repos/${this.repo}${endpoint}${sep}per_page=${PAGE_SIZE}&page=${page}`,
       );
-      if (!res.ok)
-        throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
       const data = (await res.json()) as T[];
-      items = items.concat(data);
-      if (data.length < 100) break;
-      page++;
+      items.push(...data);
+      if (data.length < PAGE_SIZE) return items;
     }
-    return items;
   }
 
   async getIssues(): Promise<Issue[]> {
