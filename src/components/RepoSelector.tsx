@@ -3,6 +3,11 @@ import { GitHubAPI } from '../api/github';
 import type { Repo } from '../types/github';
 import { togglePinned } from '../storage/pinnedRepos';
 import { usePinnedRepos } from '../storage/usePinnedRepos';
+import {
+  buildRepoSections,
+  shouldSearchRemote,
+  type RepoEntry,
+} from './repoList';
 
 const RECENT_KEY = 'relai-board:recent-repos';
 const MAX_RECENT = 10;
@@ -100,14 +105,7 @@ export function RepoSelector({
   // Fire search when debounced query is long enough and not well-matched locally
   useEffect(() => {
     if (!open) return;
-    if (debouncedQuery.length < 2) {
-      setSearchResults([]);
-      return;
-    }
-    const localMatches = (allRepos ?? []).filter((r) =>
-      r.full_name.toLowerCase().includes(debouncedQuery.toLowerCase()),
-    );
-    if (localMatches.length >= 5) {
+    if (!shouldSearchRemote(debouncedQuery, allRepos)) {
       setSearchResults([]);
       return;
     }
@@ -153,23 +151,13 @@ export function RepoSelector({
     [currentRepo, onSelect],
   );
 
-  const lowerQuery = debouncedQuery.toLowerCase();
-  const filterByQuery = (list: string[]) =>
-    lowerQuery
-      ? list.filter((n) => n.toLowerCase().includes(lowerQuery))
-      : list;
-
-  const recentSection = filterByQuery(recent);
-  const seenNames = new Set(recentSection);
-  const mergedAll = [
-    ...(allRepos ?? []).map((r) => r.full_name),
-    ...searchResults.map((r) => r.full_name),
-  ];
-  const allSection = Array.from(new Set(filterByQuery(mergedAll))).filter(
-    (n) => !seenNames.has(n),
+  const sections = buildRepoSections(
+    recent,
+    allRepos,
+    searchResults,
+    debouncedQuery,
   );
-
-  const flatList = [...recentSection, ...allSection];
+  const flatList = sections.flat;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -187,9 +175,7 @@ export function RepoSelector({
     }
   };
 
-  let runningIndex = 0;
-  const renderItem = (name: string) => {
-    const idx = runningIndex++;
+  const renderItem = ({ name, index: idx }: RepoEntry) => {
     const active = idx === highlight;
     const selected = name === currentRepo;
     const isPinnedNow = pinnedSet.has(name);
@@ -246,21 +232,21 @@ export function RepoSelector({
           />
           <div className="repo-selector-list">
             {error && <div className="repo-selector-error">{error}</div>}
-            {recentSection.length > 0 && (
+            {sections.recent.length > 0 && (
               <>
                 <div className="repo-selector-section">Recent</div>
-                {recentSection.map(renderItem)}
+                {sections.recent.map(renderItem)}
               </>
             )}
-            {allSection.length > 0 && (
+            {sections.all.length > 0 && (
               <>
                 <div className="repo-selector-section">All repositories</div>
-                {allSection.map(renderItem)}
+                {sections.all.map(renderItem)}
               </>
             )}
             {loading &&
-              allSection.length === 0 &&
-              recentSection.length === 0 && (
+              sections.all.length === 0 &&
+              sections.recent.length === 0 && (
                 <div className="repo-selector-empty">Loading...</div>
               )}
             {!loading && !error && flatList.length === 0 && (
