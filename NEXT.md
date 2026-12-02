@@ -33,5 +33,26 @@ step 5, the runner.
    no longer end the block early. Known gaps it leaves: the parser still assumes 2-space
    indentation and ignores multi-line (`|`, `>`) descriptions.
 
-Waiting on Mikael: review of the step 4 PR. (#23 and #28 were edited on 2026-11-30
+5. **Check the repo picker by hand, then merge.** Branch
+   `refactor/repo-selector-list` (PR #41, opened 2026-12-02) moves the remote-search rule
+   and the section/index building out of `RepoSelector` into pure functions in
+   `src/components/repoList.ts` (crossroads case `20261202-124206-d3147d`, open track).
+   The render-side `runningIndex` counter is gone: each entry carries its index. Unit
+   tests and `tsc` pass. What's left: open the picker and check that arrow keys, hover
+   and Enter highlight and select the same row across the Recent and All sections.
+   Known gap it leaves: `GitHubAPI` is still constructed inline twice.
+
+6. **Review and merge the paged-read refactor.** Branch
+   `refactor/fetch-all-request`, checked out in the worktree `../relai-board-fetchall`
+   and branched off `master` (PR #40, opened 2026-12-02), routes `GitHubAPI.fetchAll` in
+   `src/api/github.ts` through the shared `request()` and names the page size once
+   (crossroads case `20261202-130819-fabbe9`, open track). One intended behaviour change:
+   a failed `getIssues`/`getLabels`/`getMilestones` page now rejects with `GitHubError`
+   (status and body), and its message reads `GitHub GET /repos/… 404: …` instead of
+   `GitHub API 404: …`. Three new tests in `src/api/github.test.ts` cover the paging.
+   Known gap it leaves: `getUserRepos`, `searchRepos`, `searchIssues`, `getViewer`,
+   `createIssue`, `updateIssue` and `verifyAccess` still call `fetch` directly and throw a
+   plain `Error`. Each can move to `request()` the same way. Remove the worktree after merge.
+
+Waiting on Mikael: review of the step 4 PR; review of the step 6 PR; the hand check and review of the step 5 PR. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
