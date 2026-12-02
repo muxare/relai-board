@@ -12,100 +12,86 @@ import type { WorkflowInput } from '../types/github';
 export function parseWorkflowDispatchInputs(yaml: string): WorkflowInput[] {
   const lines = yaml.replace(/\r\n?/g, '\n').split('\n');
 
-  // Find "on:" block start
-  let i = 0;
-  while (i < lines.length && !/^on\s*:/.test(lines[i])) i++;
-  if (i >= lines.length) return [];
+  const on = lines.findIndex((l) => /^on\s*:/.test(l));
+  if (on === -1) return [];
+  // Any inline value (`on: push`, `on: workflow_dispatch`, `on: [...]`)
+  // cannot carry inputs.
+  if (lines[on].replace(/^on\s*:\s*/, '').trim()) return [];
 
-  // Detect short forms: `on: workflow_dispatch` or `on: [workflow_dispatch, ...]`
-  const onLine = lines[i];
-  const onRhs = onLine.replace(/^on\s*:\s*/, '').trim();
-  if (onRhs && onRhs !== '') {
-    if (onRhs === 'workflow_dispatch') return [];
-    if (onRhs.startsWith('[') && onRhs.includes('workflow_dispatch')) return [];
-    // Otherwise some other single trigger (push, etc.) — not dispatchable.
-    if (onRhs !== 'workflow_dispatch' && !onRhs.includes('workflow_dispatch'))
-      return [];
-  }
+  const wd = findChild(lines, on, 'workflow_dispatch');
+  if (wd === -1) return [];
+  const inp = findChild(lines, wd, 'inputs', leadingSpaces(lines[wd]) + 2);
+  if (inp === -1) return [];
 
-  // Walk into the `on:` mapping, looking for `workflow_dispatch:`
-  i++;
-  let wdLine = -1;
-  while (i < lines.length) {
-    const l = lines[i];
-    if (/^\S/.test(l) && l.trim() !== '') break; // left the on: block
-    if (/^\s*workflow_dispatch\s*:/.test(l)) {
-      wdLine = i;
-      break;
-    }
-    i++;
-  }
-  if (wdLine === -1) return [];
-
-  // Find `inputs:` under workflow_dispatch
-  const wdIndent = leadingSpaces(lines[wdLine]);
-  i = wdLine + 1;
-  let inputsLine = -1;
-  while (i < lines.length) {
-    const l = lines[i];
-    if (l.trim() === '') {
-      i++;
-      continue;
-    }
-    const indent = leadingSpaces(l);
-    if (indent <= wdIndent) break;
-    if (/^\s*inputs\s*:/.test(l) && indent === wdIndent + 2) {
-      inputsLine = i;
-      break;
-    }
-    i++;
-  }
-  if (inputsLine === -1) return [];
-
-  // Each input is a child of inputs:
-  const inputsIndent = leadingSpaces(lines[inputsLine]);
+  const nameIndent = leadingSpaces(lines[inp]) + 2;
   const inputs: WorkflowInput[] = [];
-  i = inputsLine + 1;
   let current: WorkflowInput | null = null;
-  while (i < lines.length) {
-    const l = lines[i];
-    if (l.trim() === '' || l.trim().startsWith('#')) {
-      i++;
-      continue;
+  for (const c of children(lines, inp)) {
+    if (c.indent === nameIndent) {
+      const m = c.text.match(/^\s*([A-Za-z0-9_-]+)\s*:\s*$/);
+      current = m ? { name: m[1] } : null;
+      if (current) inputs.push(current);
+    } else if (current) {
+      applyLine(current, c.text);
     }
-    const indent = leadingSpaces(l);
-    if (indent <= inputsIndent) break;
-    if (indent === inputsIndent + 2) {
-      const m = l.match(/^\s*([A-Za-z0-9_-]+)\s*:\s*$/);
-      if (m) {
-        current = { name: m[1] };
-        inputs.push(current);
-      } else {
-        current = null;
-      }
-    } else if (current && indent > inputsIndent + 2) {
-      const propMatch = l.match(/^\s*([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
-      if (propMatch) {
-        const [, key, rawVal] = propMatch;
-        const val = stripQuotes(rawVal.trim());
-        if (key === 'description') current.description = val;
-        else if (key === 'required') current.required = val === 'true';
-        else if (key === 'default') current.default = val;
-        else if (key === 'type') current.type = val as WorkflowInput['type'];
-        else if (key === 'options') current.options = parseInlineList(val);
-      } else {
-        // possibly a continued options list with `- value` items
-        const itemMatch = l.match(/^\s*-\s+(.+)$/);
-        if (itemMatch && current) {
-          current.options = current.options || [];
-          current.options.push(stripQuotes(itemMatch[1].trim()));
-        }
-      }
-    }
-    i++;
   }
-
   return inputs;
+}
+
+type Child = { index: number; indent: number; text: string };
+
+/**
+ * The non-blank, non-comment lines nested under `lines[parent]`, up to the
+ * first line indented no deeper than the parent.
+ */
+function* children(lines: string[], parent: number): Generator<Child> {
+  const base = leadingSpaces(lines[parent]);
+  for (let i = parent + 1; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (t === '' || t.startsWith('#')) continue;
+    const indent = leadingSpaces(lines[i]);
+    if (indent <= base) return;
+    yield { index: i, indent, text: lines[i] };
+  }
+}
+
+/**
+ * Line index of the first `key:` nested under `lines[parent]`, at
+ * `exactIndent` if given, else at any depth. -1 if absent.
+ */
+function findChild(
+  lines: string[],
+  parent: number,
+  key: string,
+  exactIndent?: number,
+): number {
+  const re = new RegExp(`^\\s*${key}\\s*:`);
+  for (const c of children(lines, parent)) {
+    if (exactIndent !== undefined && c.indent !== exactIndent) continue;
+    if (re.test(c.text)) return c.index;
+  }
+  return -1;
+}
+
+/** Applies one property line (`key: value` or `- item`) to an input. */
+function applyLine(current: WorkflowInput, text: string): void {
+  const prop = text.match(/^\s*([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+  if (prop) {
+    const [, key, rawVal] = prop;
+    const val = stripQuotes(rawVal.trim());
+    if (key === 'description') current.description = val;
+    else if (key === 'required') current.required = val === 'true';
+    else if (key === 'default') current.default = val;
+    else if (key === 'type') current.type = val as WorkflowInput['type'];
+    else if (key === 'options') current.options = parseInlineList(val);
+    return;
+  }
+  // A continued options list with `- value` items.
+  const item = text.match(/^\s*-\s+(.+)$/);
+  if (item) {
+    current.options = current.options || [];
+    current.options.push(stripQuotes(item[1].trim()));
+  }
 }
 
 function leadingSpaces(line: string): number {
