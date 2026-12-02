@@ -35,7 +35,7 @@ step 5, the runner.
 
 6. **Review and merge the paged-read refactor.** Branch
    `refactor/fetch-all-request`, checked out in the worktree `../relai-board-fetchall`
-   and branched off `master` on 2026-12-02, routes `GitHubAPI.fetchAll` in
+   and branched off `master` (PR #40, opened 2026-12-02), routes `GitHubAPI.fetchAll` in
    `src/api/github.ts` through the shared `request()` and names the page size once
    (crossroads case `20261202-130819-fabbe9`, open track). One intended behaviour change:
    a failed `getIssues`/`getLabels`/`getMilestones` page now rejects with `GitHubError`
