@@ -168,3 +168,40 @@ describe('countIssues', () => {
     );
   });
 });
+
+describe('paged reads', () => {
+  const page = (n: number) =>
+    JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: i })));
+
+  it('follows a full page onto a short one and stops there', async () => {
+    respond(200, page(100));
+    respond(200, page(3));
+
+    await expect(api.getLabels()).resolves.toHaveLength(103);
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.github.com/repos/owner/repo/labels?per_page=100&page=1',
+      'https://api.github.com/repos/owner/repo/labels?per_page=100&page=2',
+    ]);
+  });
+
+  it('appends the paging to an endpoint that already has a query', async () => {
+    respond(200, page(0));
+
+    await expect(api.getMilestones()).resolves.toEqual([]);
+
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      'https://api.github.com/repos/owner/repo/milestones?state=all&per_page=100&page=1',
+    );
+  });
+
+  it('rejects with the status and response text on a non-ok page', async () => {
+    respond(404, '{"message":"Not Found"}');
+
+    const err = await rejection(api.getLabels());
+
+    expect(err).toMatchObject({ status: 404, body: '{"message":"Not Found"}' });
+    expect((err as Error).message).toContain('404');
+  });
+});
