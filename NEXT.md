@@ -34,7 +34,7 @@ step 5, the runner.
    indentation and ignores multi-line (`|`, `>`) descriptions.
 
 5. **Check the repo picker by hand, then merge.** Branch
-   `refactor/repo-selector-list` (committed 2026-12-02) moves the remote-search rule
+   `refactor/repo-selector-list` (PR #41, opened 2026-12-02) moves the remote-search rule
    and the section/index building out of `RepoSelector` into pure functions in
    `src/components/repoList.ts` (crossroads case `20261202-124206-d3147d`, open track).
    The render-side `runningIndex` counter is gone: each entry carries its index. Unit
