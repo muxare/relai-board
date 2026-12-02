@@ -33,8 +33,8 @@ step 5, the runner.
    no longer end the block early. Known gaps it leaves: the parser still assumes 2-space
    indentation and ignores multi-line (`|`, `>`) descriptions.
 
-5. **Check the repo picker by hand, then commit and open a PR.** Branch
-   `refactor/repo-list-derivation` (uncommitted, 2026-12-02) moves the list building and
+5. **Check the repo picker by hand, then merge.** Branch
+   `refactor/repo-list-derivation` (PR #39, opened 2026-12-02) moves the list building and
    the search-or-not rule out of `RepoSelector` into pure functions in
    `src/components/repoList.ts`, and derives each item's index from its position instead
    of a counter mutated during render (crossroads case `20261202-102822-82e2b4`, open
@@ -43,5 +43,5 @@ step 5, the runner.
    sections. Known gaps it leaves: search errors are still swallowed, and in-flight
    requests are not aborted (the catalog track's AbortController proposal in that case).
 
-Waiting on Mikael: review of the step 4 PR. (#23 and #28 were edited on 2026-11-30
+Waiting on Mikael: review of the step 4 and step 5 PRs. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
