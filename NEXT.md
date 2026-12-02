@@ -1,6 +1,6 @@
 # Next
 
-Last updated: 2026-11-30.
+Last updated: 2026-12-02.
 
 The full picture is in `docs/status-2026-11-29.md` ("Resume here" and "Decisions for the
 runner"). The night-shift work follows the order approved on 2026-11-23 and is now at
@@ -25,5 +25,13 @@ step 5, the runner.
    same labels, milestones and issues are created. Known gaps it leaves: `pushAll()` still
    floats, and a failed issue create is still only logged.
 
-Waiting on Mikael: nothing at the moment. (#23 and #28 were edited on 2026-11-30
+4. **Review and merge the workflow-inputs parser refactor.** Branch
+   `refactor/parse-workflow-inputs` (PR opened 2026-12-02) restructures
+   `parseWorkflowDispatchInputs` in `src/workflows/parseInputs.ts` around one
+   `children()` line iterator (crossroads case `20261202-064332-1d2b13`, open track).
+   One intended behaviour change: `#` comment lines inside `on:` or `workflow_dispatch:`
+   no longer end the block early. Known gaps it leaves: the parser still assumes 2-space
+   indentation and ignores multi-line (`|`, `>`) descriptions.
+
+Waiting on Mikael: review of the step 4 PR. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
