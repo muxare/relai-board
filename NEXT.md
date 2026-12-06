@@ -46,8 +46,8 @@ step 5, the runner.
    `verifyAccess` still call `fetch` directly and throw a plain `Error`; each can move the
    same way.
 
-6. **Check the board-load guard by hand, then open a PR.** Branch
-   `refactor/load-board-latest-guard` (uncommitted as of 2026-12-06) makes `loadBoard` in
+6. **Check the board-load guard by hand, then merge PR #45.** Branch
+   `refactor/load-board-latest-guard` (PR #45, opened 2026-12-06) makes `loadBoard` in
    `src/App.tsx` write the board only if it is still the latest load (a `loadSeq` ref,
    also bumped by "Back to dashboard" and "Disconnect"), builds the milestone map with
    `Object.fromEntries`, and narrows caught errors with `instanceof Error` in `loadBoard`
