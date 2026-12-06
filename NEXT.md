@@ -58,13 +58,13 @@ step 5, the runner.
    fix that), and other `(err as Error).message` casts remain in PushModal,
    RepoSelector and nightshift.
 
-7. **Review and commit the pinned-repos store.** Branch `refactor/pinned-repos-owned-store`
-   (uncommitted, 2026-12-06) replaces the module-level listener Set in
+7. **Review PR #47, the pinned-repos store.** Branch `refactor/pinned-repos-owned-store`
+   (opened 2026-12-06) replaces the module-level listener Set in
    `src/storage/pinnedRepos.ts` with `createPinnedRepos(storage)`, created once in
    `src/main.tsx` and passed down through `PinnedReposProvider` in
    `src/storage/usePinnedRepos.ts` (crossroads case `20261206-192348-ac0b0f`, catalog
-   track, Owned state). Tests pass (185). What's left: commit, open a PR, and click pin and
-   unpin in the repo picker and sidebar once. Known gaps it leaves: `setItem` failures
+   track, Owned state). Tests pass (185). What's left: click pin in the repo picker and unpin in
+   the sidebar once, then merge. Known gaps it leaves: `setItem` failures
    still escape to click handlers, and a throwing listener still stops the ones after it.
 
 Waiting on Mikael: nothing beyond the hand checks in steps 2 to 4 and 6, and review of step 7. (#23 and #28 were edited on 2026-11-30
