@@ -46,15 +46,17 @@ step 5, the runner.
    `verifyAccess` still call `fetch` directly and throw a plain `Error`; each can move the
    same way.
 
-6. **Check the board-load guard by hand, then merge PR #45.** Branch
-   `refactor/load-board-latest-guard` (PR #45, opened 2026-12-06) makes `loadBoard` in
-   `src/App.tsx` write the board only if it is still the latest load (a `loadSeq` ref,
-   also bumped by "Back to dashboard" and "Disconnect"), builds the milestone map with
-   `Object.fromEntries`, and narrows caught errors with `instanceof Error` in `loadBoard`
-   and `failed()` (crossroads case `20261206-191142-bc8b2d`, open track). tsc, lint and
-   the 182 unit tests pass, but no test covers `App`. What's left: throttle the network,
-   switch from repo A to repo B, and confirm the board shows B; disconnect during a load
-   and confirm the board stays empty and the spinner clears.
+6. **Check the board-load guard by hand.** PR #45 (merged 2026-12-06) makes `loadBoard`
+   in `src/App.tsx` write the board only if it is still the latest load (a `loadSeq`
+   ref, also bumped by "Back to dashboard" and "Disconnect"), builds the milestone map
+   with `Object.fromEntries`, and narrows caught errors with `instanceof Error` in
+   `loadBoard` and `failed()` (crossroads case `20261206-191142-bc8b2d`, open track).
+   Unit tests pass, but no test covers `App`. What's left: throttle the network, switch
+   from repo A to repo B, and confirm the board shows B; disconnect during a load and
+   confirm the board stays empty and the spinner clears. Known gaps it leaves:
+   `loadBoard` is still a closure in `App` with no unit test (a `useBoard` hook would
+   fix that), and other `(err as Error).message` casts remain in PushModal,
+   RepoSelector and nightshift.
 
 Waiting on Mikael: nothing beyond the hand checks in steps 2 to 4 and 6. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
