@@ -58,14 +58,16 @@ step 5, the runner.
    fix that), and other `(err as Error).message` casts remain in PushModal,
    RepoSelector and nightshift.
 
-7. **Review PR #47, the pinned-repos store.** Branch `refactor/pinned-repos-owned-store`
-   (opened 2026-12-06) replaces the module-level listener Set in
-   `src/storage/pinnedRepos.ts` with `createPinnedRepos(storage)`, created once in
-   `src/main.tsx` and passed down through `PinnedReposProvider` in
-   `src/storage/usePinnedRepos.ts` (crossroads case `20261206-192348-ac0b0f`, catalog
-   track, Owned state). Tests pass (185). What's left: click pin in the repo picker and unpin in
-   the sidebar once, then merge. Known gaps it leaves: `setItem` failures
-   still escape to click handlers, and a throwing listener still stops the ones after it.
+7. **Check the pinned-repos store by hand.** PR #47 (merged 2026-12-06) replaces the
+   module-level listener Set in `src/storage/pinnedRepos.ts` with
+   `createPinnedRepos(storage)`, created once in `src/main.tsx` and passed down through
+   `PinnedReposProvider` in `src/storage/usePinnedRepos.ts` (crossroads case
+   `20261206-192348-ac0b0f`, catalog track, Owned state). Unit tests pass. What's left:
+   pin a repo from the repo picker and unpin it from the sidebar, and confirm the
+   dashboard follows both. Known gaps it leaves: `setItem` failures still escape to the
+   click handlers, and a throwing listener still stops the ones after it; decide that
+   once for all three `localStorage` writers (pinnedRepos, widgetCache, RepoSelector
+   recents).
 
-Waiting on Mikael: nothing beyond the hand checks in steps 2 to 4 and 6, and review of step 7. (#23 and #28 were edited on 2026-11-30
+Waiting on Mikael: nothing beyond the hand checks in steps 2 to 4, 6 and 7. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
