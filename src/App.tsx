@@ -27,7 +27,7 @@ function failed(err: unknown): SetupOutcome {
   return {
     ok: false,
     exists: isAlreadyExists(err),
-    error: (err as Error).message,
+    error: err instanceof Error ? err.message : String(err),
   };
 }
 
@@ -48,6 +48,9 @@ function App() {
   const [error, setError] = useState('');
   const [oauthToken, setOauthToken] = useState<string | null>(null);
   const apiRef = useRef<GitHubAPI | null>(null);
+  // Bumped by every load and by leaving the repository, so only the latest
+  // load may write the board.
+  const loadSeq = useRef(0);
   const dashboardApi = useMemo(
     () => (token ? new GitHubAPI(token) : null),
     [token],
@@ -103,6 +106,8 @@ function App() {
   }, []);
 
   const loadBoard = async (api: GitHubAPI) => {
+    const id = ++loadSeq.current;
+    const isCurrent = () => id === loadSeq.current;
     setLoading(true);
     setError('');
     try {
@@ -110,17 +115,18 @@ function App() {
         api.getIssues(),
         api.getMilestones(),
       ]);
-      const msMap: Record<string, number> = {};
-      milestones.forEach((m) => {
-        msMap[m.title] = m.number;
-      });
+      if (!isCurrent()) return;
+      const msMap: Record<string, number> = Object.fromEntries(
+        milestones.map((m) => [m.title, m.number]),
+      );
       setMilestoneMap(msMap);
-      const parsed = parseIssuesToTree(issues);
-      setTree(parsed);
+      setTree(parseIssuesToTree(issues));
     } catch (err) {
-      setError((err as Error).message);
+      if (!isCurrent()) return;
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (isCurrent()) setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleToggle = useCallback((key: string) => {
@@ -272,6 +278,8 @@ function App() {
                 );
                 if (!ok) return;
               }
+              loadSeq.current++;
+              setLoading(false);
               setRepo('');
               setTree([]);
               apiRef.current = null;
@@ -332,6 +340,8 @@ function App() {
           onClick={() => {
             sessionStorage.removeItem(SESSION_KEY);
             setToken('');
+            loadSeq.current++;
+            setLoading(false);
             setRepo('');
             setTree([]);
             apiRef.current = null;
