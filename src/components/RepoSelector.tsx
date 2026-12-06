@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { GitHubAPI } from '../api/github';
 import type { Repo } from '../types/github';
-import { togglePinned } from '../storage/pinnedRepos';
-import { usePinnedRepos } from '../storage/usePinnedRepos';
+import { usePinnedRepos, usePinnedStore } from '../storage/usePinnedRepos';
 import { buildRepoSections, needsRemoteSearch } from './repoList';
 
 const RECENT_KEY = 'relai-board:recent-repos';
@@ -51,6 +50,7 @@ export function RepoSelector({
   const [error, setError] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
   const pinned = usePinnedRepos();
+  const pinnedStore = usePinnedStore();
   const pinnedSet = new Set(pinned);
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -193,7 +193,7 @@ export function RepoSelector({
           onMouseDown={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            togglePinned(name);
+            pinnedStore.toggle(name);
           }}
         >
           {isPinnedNow ? '★' : '☆'}

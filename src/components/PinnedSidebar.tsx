@@ -1,5 +1,4 @@
-import { usePinnedRepos } from '../storage/usePinnedRepos';
-import { unpinRepo } from '../storage/pinnedRepos';
+import { usePinnedRepos, usePinnedStore } from '../storage/usePinnedRepos';
 
 interface PinnedSidebarProps {
   currentRepo: string;
@@ -8,6 +7,7 @@ interface PinnedSidebarProps {
 
 export function PinnedSidebar({ currentRepo, onSelect }: PinnedSidebarProps) {
   const pinned = usePinnedRepos();
+  const store = usePinnedStore();
 
   return (
     <aside className="pinned-sidebar">
@@ -40,7 +40,7 @@ export function PinnedSidebar({ currentRepo, onSelect }: PinnedSidebarProps) {
                   className="pinned-sidebar-unpin"
                   title="Unpin"
                   aria-label={`Unpin ${name}`}
-                  onClick={() => unpinRepo(name)}
+                  onClick={() => store.unpin(name)}
                 >
                   ×
                 </button>

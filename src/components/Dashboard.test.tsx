@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import type { GitHubAPI } from '../api/github';
-import { pinRepo, unpinRepo } from '../storage/pinnedRepos';
+import { createPinnedRepos, type PinnedRepos } from '../storage/pinnedRepos';
+import { PinnedReposProvider } from '../storage/usePinnedRepos';
 import type { SearchIssue, Viewer } from '../types/github';
 import { Dashboard } from './Dashboard';
 
@@ -78,7 +79,11 @@ function callsFor(fake: FakeApi, widget: string): Call[] {
 async function mount(fake: FakeApi) {
   let result!: ReturnType<typeof render>;
   await act(async () => {
-    result = render(<Dashboard api={fake.api} />);
+    result = render(
+      <PinnedReposProvider store={store}>
+        <Dashboard api={fake.api} />
+      </PinnedReposProvider>,
+    );
   });
   return result;
 }
@@ -130,8 +135,14 @@ function memoryStorage(): Storage {
   };
 }
 
+let store: PinnedRepos;
+const pinRepo = (repo: string) => store.pin(repo);
+const unpinRepo = (repo: string) => store.unpin(repo);
+
 beforeEach(() => {
-  vi.stubGlobal('localStorage', memoryStorage());
+  const storage = memoryStorage();
+  vi.stubGlobal('localStorage', storage);
+  store = createPinnedRepos(storage);
   vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
@@ -286,7 +297,9 @@ describe('Dashboard pinned-set changes', () => {
     await act(async () => {
       render(
         <StrictMode>
-          <Dashboard api={fake.api} />
+          <PinnedReposProvider store={store}>
+            <Dashboard api={fake.api} />
+          </PinnedReposProvider>
         </StrictMode>,
       );
     });
