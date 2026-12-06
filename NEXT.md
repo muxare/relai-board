@@ -1,6 +1,6 @@
 # Next
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-06.
 
 The full picture is in `docs/status-2026-11-29.md` ("Resume here" and "Decisions for the
 runner"). The night-shift work follows the order approved on 2026-11-23 and is now at
@@ -25,8 +25,8 @@ step 5, the runner.
    same labels, milestones and issues are created. Known gaps it leaves: `pushAll()` still
    floats, and a failed issue create is still only logged.
 
-4. **Check the repo picker by hand, then merge.** Branch
-   `refactor/repo-list-derivation` (PR #39, opened 2026-12-02) moves the list building and
+4. **Check the repo picker by hand.** PR #39 (`refactor/repo-list-derivation`, merged
+   2026-12-06) moves the list building and
    the search-or-not rule out of `RepoSelector` into pure functions in
    `src/components/repoList.ts`, and derives each item's index from its position instead
    of a counter mutated during render (crossroads case `20261202-102822-82e2b4`, open
@@ -35,5 +35,12 @@ step 5, the runner.
    sections. Known gaps it leaves: search errors are still swallowed, and in-flight
    requests are not aborted (the catalog track's AbortController proposal in that case).
 
-Waiting on Mikael: review of the step 4 PR. (#23 and #28 were edited on 2026-11-30
+5. **Move the remaining GitHub calls to `request()`.** PR #40 (merged 2026-12-06) routed
+   `GitHubAPI.fetchAll` in `src/api/github.ts` through the shared `request()`, so a failed
+   page now rejects with `GitHubError` (crossroads case `20261202-130819-fabbe9`).
+   `getUserRepos`, `searchRepos`, `searchIssues`, `getViewer`, `createIssue`, `updateIssue`
+   and `verifyAccess` still call `fetch` directly and throw a plain `Error`; each can move
+   the same way. Remove the worktree `../relai-board-fetchall`.
+
+Waiting on Mikael: nothing beyond the hand checks in steps 2 to 4. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
