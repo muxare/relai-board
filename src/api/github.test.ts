@@ -169,6 +169,54 @@ describe('countIssues', () => {
   });
 });
 
+describe('searchIssues', () => {
+  const query = 'is:open is:pr author:me';
+
+  it('asks for 50 recently updated items by default and returns them', async () => {
+    respond(
+      200,
+      JSON.stringify({ total_count: 2, items: [{ id: 1 }, { id: 2 }] }),
+    );
+
+    await expect(api.searchIssues(query)).resolves.toEqual([
+      { id: 1 },
+      { id: 2 },
+    ]);
+
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      `https://api.github.com/search/issues?q=${encodeURIComponent(query)}&per_page=50&sort=updated&order=desc`,
+    );
+  });
+
+  it('passes the options it is given', async () => {
+    respond(200, JSON.stringify({ total_count: 0, items: [] }));
+
+    await api.searchIssues(query, {
+      perPage: 100,
+      sort: 'created',
+      order: 'asc',
+    });
+
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      `https://api.github.com/search/issues?q=${encodeURIComponent(query)}&per_page=100&sort=created&order=asc`,
+    );
+  });
+
+  it('rejects with the status and response text on a non-ok response', async () => {
+    respond(422, '{"message":"Validation Failed"}');
+
+    const err = await rejection(api.searchIssues(query));
+
+    expect(err).toMatchObject({
+      status: 422,
+      body: '{"message":"Validation Failed"}',
+    });
+    expect((err as Error).message).toContain('422');
+  });
+});
+
 describe('paged reads', () => {
   const page = (n: number) =>
     JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: i })));

@@ -38,9 +38,13 @@ step 5, the runner.
 5. **Move the remaining GitHub calls to `request()`.** PR #40 (merged 2026-12-06) routed
    `GitHubAPI.fetchAll` in `src/api/github.ts` through the shared `request()`, so a failed
    page now rejects with `GitHubError` (crossroads case `20261202-130819-fabbe9`).
-   `getUserRepos`, `searchRepos`, `searchIssues`, `getViewer`, `createIssue`, `updateIssue`
-   and `verifyAccess` still call `fetch` directly and throw a plain `Error`; each can move
-   the same way. Remove the worktree `../relai-board-fetchall`.
+   PR #43 (`refactor/search-issues-request`, opened 2026-12-06) does the same for
+   `searchIssues` and takes its paging and sort as a `SearchOptions` object (crossroads
+   case `20261206-185242-696da3`, open track); a failed search now shows
+   `GitHub GET /search/issues?... 422: ...` in the widget instead of `GitHub API 422: ...`.
+   `getUserRepos`, `searchRepos`, `getViewer`, `createIssue`, `updateIssue` and
+   `verifyAccess` still call `fetch` directly and throw a plain `Error`; each can move the
+   same way. Remove the worktree `../relai-board-fetchall`.
 
 Waiting on Mikael: nothing beyond the hand checks in steps 2 to 4. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
