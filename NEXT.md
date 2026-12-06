@@ -25,13 +25,15 @@ step 5, the runner.
    same labels, milestones and issues are created. Known gaps it leaves: `pushAll()` still
    floats, and a failed issue create is still only logged.
 
-4. **Review and merge the workflow-inputs parser refactor.** Branch
-   `refactor/parse-workflow-inputs` (PR #38, opened 2026-12-02) restructures
-   `parseWorkflowDispatchInputs` in `src/workflows/parseInputs.ts` around one
-   `children()` line iterator (crossroads case `20261202-064332-1d2b13`, open track).
-   One intended behaviour change: `#` comment lines inside `on:` or `workflow_dispatch:`
-   no longer end the block early. Known gaps it leaves: the parser still assumes 2-space
-   indentation and ignores multi-line (`|`, `>`) descriptions.
+4. **Check the repo picker by hand, then merge.** Branch
+   `refactor/repo-list-derivation` (PR #39, opened 2026-12-02) moves the list building and
+   the search-or-not rule out of `RepoSelector` into pure functions in
+   `src/components/repoList.ts`, and derives each item's index from its position instead
+   of a counter mutated during render (crossroads case `20261202-102822-82e2b4`, open
+   track). Unit tests pass. What's left: with a few recent repos, open the picker, filter,
+   and check that arrow keys, hover and Enter highlight and select the right item in both
+   sections. Known gaps it leaves: search errors are still swallowed, and in-flight
+   requests are not aborted (the catalog track's AbortController proposal in that case).
 
 Waiting on Mikael: review of the step 4 PR. (#23 and #28 were edited on 2026-11-30
 to read run logs from `nightshift/log` and to ignore dry-run logs.)
