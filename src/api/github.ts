@@ -33,6 +33,13 @@ export function isAlreadyExists(err: unknown): boolean {
   );
 }
 
+/** How searchIssues pages and orders its results; each field has a default. */
+export interface SearchOptions {
+  perPage?: number;
+  sort?: 'updated' | 'created';
+  order?: 'desc' | 'asc';
+}
+
 export class GitHubAPI {
   constructor(
     private token: string,
@@ -158,17 +165,13 @@ export class GitHubAPI {
 
   async searchIssues(
     query: string,
-    perPage = 50,
-    sort: 'updated' | 'created' = 'updated',
-    order: 'desc' | 'asc' = 'desc',
+    { perPage = 50, sort = 'updated', order = 'desc' }: SearchOptions = {},
   ): Promise<SearchIssue[]> {
     const q = encodeURIComponent(query);
-    const res = await fetch(
-      `${API_ROOT}/search/issues?q=${q}&per_page=${perPage}&sort=${sort}&order=${order}`,
-      { headers: this.headers },
+    const res = await this.request(
+      'GET',
+      `/search/issues?q=${q}&per_page=${perPage}&sort=${sort}&order=${order}`,
     );
-    if (!res.ok)
-      throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
     const data = (await res.json()) as { items: SearchIssue[] };
     return data.items;
   }

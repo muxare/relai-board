@@ -65,9 +65,7 @@ describe('Triage widget', () => {
     const data = await show(s);
     expect(s.searchIssues).toHaveBeenCalledWith(
       'is:issue is:open label:proposed repo:o/a repo:o/b',
-      100,
-      'created',
-      'asc',
+      { perPage: 100, sort: 'created', order: 'asc' },
     );
     expect(data.map((d) => d.number)).toEqual([1, 2]);
     const titles = screen

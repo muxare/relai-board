@@ -70,7 +70,13 @@ export function makeTriageWidget(
     fetch: async ({ api }) => {
       const query = triageQuery(repos);
       if (!query) return [];
-      return oldestFirst(await api.searchIssues(query, 100, 'created', 'asc'));
+      return oldestFirst(
+        await api.searchIssues(query, {
+          perPage: 100,
+          sort: 'created',
+          order: 'asc',
+        }),
+      );
     },
     render: (items, ctx) => (
       <IssueList
