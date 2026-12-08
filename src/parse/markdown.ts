@@ -7,8 +7,27 @@ export interface MarkdownItem {
   children?: MarkdownItem[];
 }
 
+const HEADINGS: ReadonlyArray<[RegExp, MarkdownItem['type']]> = [
+  [/^#\s+Epic:\s*(.+)/, 'epic'],
+  [/^##\s+Feature:\s*(.+)/, 'feature'],
+  [/^###\s+Story:\s*(.+)/, 'story'],
+];
+
+function matchHeading(
+  line: string,
+): { type: MarkdownItem['type']; title: string } | null {
+  for (const [pattern, type] of HEADINGS) {
+    const match = line.match(pattern);
+    if (match) return { type, title: match[1].trim() };
+  }
+  return null;
+}
+
 export function parseMarkdown(text: string): MarkdownItem[] {
-  const lines = text.split('\n');
+  return buildTree(parseItems(text.split('\n')));
+}
+
+function parseItems(lines: string[]): MarkdownItem[] {
   const items: MarkdownItem[] = [];
   let current: MarkdownItem | null = null;
   let bodyLines: string[] = [];
@@ -25,38 +44,37 @@ export function parseMarkdown(text: string): MarkdownItem[] {
   }
 
   for (const line of lines) {
-    const eM = line.match(/^#\s+Epic:\s*(.+)/);
-    const fM = line.match(/^##\s+Feature:\s*(.+)/);
-    const sM = line.match(/^###\s+Story:\s*(.+)/);
-    const lM = line.match(/^labels:\s*(.+)/);
-    const mM = line.match(/^milestone:\s*(.+)/);
-    const sep = line.trim() === '---';
-
-    if (eM || fM || sM) {
+    const heading = matchHeading(line);
+    if (heading) {
       flush();
-      current = {
-        type: eM ? 'epic' : fM ? 'feature' : 'story',
-        title: (eM || fM || sM)![1].trim(),
-        labels: [],
-        milestone: '',
-        body: '',
-      };
-      inBody = false;
-    } else if (current && !inBody && lM) {
-      current.labels = lM[1]
+      current = { ...heading, labels: [], milestone: '', body: '' };
+      continue;
+    }
+    if (!current) continue;
+    if (inBody) {
+      bodyLines.push(line);
+      continue;
+    }
+
+    const labels = line.match(/^labels:\s*(.+)/);
+    const milestone = labels ? null : line.match(/^milestone:\s*(.+)/);
+    if (labels) {
+      current.labels = labels[1]
         .split(',')
         .map((l) => l.trim())
         .filter(Boolean);
-    } else if (current && !inBody && mM) {
-      current.milestone = mM[1].trim();
-    } else if (current && sep && !inBody) {
+    } else if (milestone) {
+      current.milestone = milestone[1].trim();
+    } else if (line.trim() === '---') {
       inBody = true;
-    } else if (current && inBody) {
-      bodyLines.push(line);
     }
   }
   flush();
 
+  return items;
+}
+
+function buildTree(items: MarkdownItem[]): MarkdownItem[] {
   const tree: MarkdownItem[] = [];
   let cEpic: MarkdownItem | null = null;
   let cFeature: MarkdownItem | null = null;
